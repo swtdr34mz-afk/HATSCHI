@@ -41,7 +41,7 @@ void Control::make(float v)
     constexpr float HALF = SIDE * .5f; const float KX = KNOB_X[index % 6], KY = KNOB_Y[index / 6], u = (float)SIDE / (float)n, sx = (float)S.w / 1500, sy = (float)S.h / 960, tx = (float)T.w / (12 * CELL), ty = (float)T.h / (NTURNS * CELL), px = (float)P.w / (37 * CELL), py = (float)P.h / CELL;
     const float turn = juce::degreesToRadians(v * 270.0f - 135.0f), cs = std::cos(turn), sn = std::sin(turn), step = std::fmod(v * 270.0f, 72.0f) / 3.0f, way = v * 36; const int t0 = juce::jlimit(0, NTURNS - 1, (int)step), t1 = (t0 + 1) % NTURNS, p0 = juce::jlimit(0, 35, (int)way); const float tf = juce::jlimit(0.0f, 1.0f, step - (float)t0), pf = way - (float)p0;
     const float ra = juce::degreesToRadians(pf * 7.5f), rb = juce::degreesToRadians((pf - 1) * 7.5f), ca = std::cos(ra), sa = std::sin(ra), cb = std::cos(rb), sb = std::sin(rb), ax = AXIS_X[index] - KX, ay = AXIS_Y[index] - KY;
-    struct Hair { float x, y, c, s, l, a; } hair[5]; juce::Random r(param * 7919 + 13); for (auto &h : hair) { const float q = 28 * std::sqrt(r.nextFloat()), a = r.nextFloat() * 6.28f, w = r.nextFloat() * 6.28f; h = { q * std::cos(a), q * std::sin(a), std::cos(w), std::sin(w), 4 + 9 * r.nextFloat(), (r.nextInt(3) ? .18f : -.22f) * (.4f + .6f * r.nextFloat()) }; }
+    struct Hair { float x, y, c, s, l, a; } hair[9]; juce::Random r(param * 7919 + 13); for (auto &h : hair) { const float q = 28 * std::sqrt(r.nextFloat()), a = r.nextFloat() * 6.28f, w = r.nextFloat() * 6.28f; h = { q * std::cos(a), q * std::sin(a), std::cos(w), std::sin(w), 4 + 9 * r.nextFloat(), (r.nextInt(3) ? .18f : -.22f) * (.4f + .6f * r.nextFloat()) }; }
     const float w1 = r.nextFloat() * 6.28f, w2 = r.nextFloat() * 6.28f, w3 = r.nextFloat() * 6.28f, age = .08f + .14f * r.nextFloat();
     auto b = pics::blank(n, n);
     auto tap = [](const auto &im, int ch, float x, float y, float *o) { x = juce::jlimit(0.0f, (float)im.w - 1.01f, x); y = juce::jlimit(0.0f, (float)im.h - 1.01f, y); const int i = (int)x, j = (int)y; const float p = x - (float)i, q = y - (float)j; const uint8_t *a = &im.p[(size_t)((j * im.w + i) * ch)], *c = a + im.w * ch; for (int z = 0; z < ch; z++) o[z] = ((float)a[z] * (1 - p) + (float)a[z + ch] * p) * (1 - q) + ((float)c[z] * (1 - p) + (float)c[z + ch] * p) * q; };
@@ -55,8 +55,9 @@ void Control::make(float v)
             float k[3], q0[3], l[3]; const float X = (KX + dx) * sx - .5f, Y = (KY + dy) * sy - .5f; tap(S, 3, X, Y, q0); tap(B, 3, X, Y, l); for (int z = 0; z < 3; z++) k[z] = q0[z];
             if (d < 40) {
                 float a[3], c[3]; const float gx = ((float)index * CELL + CELL * .5f + dx) * tx - .5f, gy = CELL * .5f + dy, cap = 1 - sm(37.5f, 40, d); tap(T, 3, gx, ((float)t0 * CELL + gy) * ty - .5f, a); tap(T, 3, gx, ((float)t1 * CELL + gy) * ty - .5f, c);
-                const float qx = (dx - ax) * cs + (dy - ay) * sn, qy = (dy - ay) * cs - (dx - ax) * sn, dirt = .5f + .5f * std::sin(qx * .125f + w1 + 1.7f * std::sin(qy * .093f + w2)) * std::sin(qy * .137f + w3), on = 1 - sm(29, 32, d); float m = 1.03f - age * dirt * dirt * 1.6f; for (auto &h : hair) { const float zx = qx - h.x, zy = qy - h.y, w = zx * h.c + zy * h.s, e = zy * h.c - zx * h.s; if (w > 0 && w < h.l) m += h.a * std::exp(-e * e * 9) * (1 - w / h.l); }
-                m = 1 + (shade * m - 1) * on; for (int z = 0; z < 3; z++) k[z] += ((a[z] + (c[z] - a[z]) * tf) * m - k[z]) * cap; }
+                const float qx = (dx - ax) * cs + (dy - ay) * sn, qy = (dy - ay) * cs - (dx - ax) * sn, dirt = .5f + .5f * std::sin(qx * .125f + w1 + 1.7f * std::sin(qy * .093f + w2)) * std::sin(qy * .137f + w3), on = 1 - sm(29, 32, d); float m = 1.03f - age * dirt * dirt * 1.6f, worn = 0; for (auto &h : hair) { const float zx = qx - h.x, zy = qy - h.y, w = zx * h.c + zy * h.s, e = zy * h.c - zx * h.s; if (w > 0 && w < h.l) { const float line = std::exp(-e * e * 9) * (1 - w / h.l); m += h.a * line; worn += std::abs(h.a) * 190 * line; } }
+                m = 1 + (shade * m - 1) * on; worn = (worn + 70 * age * dirt * dirt) * on;      /* on black lacquer wear is what shines: hairlines and a thumb's film */
+                const float tint[3] = { 1, .93f, .84f }; for (int z = 0; z < 3; z++) k[z] += ((a[z] + (c[z] - a[z]) * tf) * m + worn * tint[z] - k[z]) * cap; }
             /* the fire: from the lower left round to the value */
             const float at = (std::atan2(dx, -dy) * 57.29578f + 135) / 270, soft = .006f + .030f * sm(66, 80, d) + .13f * (1 - sm(22, 40, d)), on = any * sm(-soft, soft, v - at) * sm(-.05f, .004f, at) * (1 - sm(74, 81.5f, d)); float most = 0; for (int z = 0; z < 3; z++) { const float e = juce::jmax(0.0f, l[z] - q0[z]) * on; most = juce::jmax(most, e); k[z] += e; }
             if (d < 34) { float s[4], sh[4]; stone(dx, dy, s); stone(dx - 1.1f, dy - 1.5f, sh); const float over = 1 - s[3] / 255, dk = 1 - .5f * sh[3] / 255; for (int z = 0; z < 3; z++) k[z] = k[z] * dk * over + s[z]; }
@@ -118,13 +119,13 @@ void Night::fit(const pics::Rgb &a, const pics::Rgb &b)
     pics::each(LAMPS, [&](int l) {
         const bool ring = l < BEADS, bead = l >= BEADS && l < HOLES, hole = l >= HOLES && l < PIPES; const float an = (float)l * juce::MathConstants<float>::twoPi / 12;
         const juce::Point<float> c = ring ? juce::Point<float>(MOON_X + RING_R * std::sin(an), MOON_Y - RING_R * std::cos(an)) : bead ? juce::Point<float>(BEAD_X[l - BEADS], BEAD_Y) : hole ? juce::Point<float>(HOLE_X[l - HOLES], HOLE_Y[l - HOLES]) : juce::Point<float>(PIPE_X[l - PIPES], PIPE_Y[l - PIPES]);
-        const auto r = juce::Rectangle<float>(ring ? 108.f : bead ? 104.f : hole ? 124.f : 132.f, ring ? 108.f : bead ? 66.f : hole ? 124.f : 64.f).withCentre(c);
+        const auto r = juce::Rectangle<float>(ring ? 108.f : bead ? 104.f : hole ? 124.f : 132.f, ring ? 108.f : bead ? 70.f : hole ? 124.f : 64.f).withCentre(c);
         const auto q = r.transformedBy(juce::AffineTransform::scale(s)).getSmallestIntegerContainer().getIntersection({ 0, 0, a.w, a.h }); auto im = pics::blank(q.getWidth(), q.getHeight()); lamp[l].box = q.toFloat() / s; const juce::Image::BitmapData o(im, juce::Image::BitmapData::writeOnly);
         for (int y = 0; y < q.getHeight(); y++) for (int x = 0; x < q.getWidth(); x++) {
             const size_t i = (size_t)(((y + q.getY()) * a.w + x + q.getX()) * 3); const uint8_t *A = &a.p[i], *B = &b.p[i]; const int most = juce::jmax(B[0] - A[0], B[1] - A[1], B[2] - A[2]); if (most < 3) continue;
             const float X = ((float)(x + q.getX()) + .5f) / s, Y = ((float)(y + q.getY()) + .5f) / s, dx = X - c.x, dy = Y - c.y; float w;
             if (ring) { float turn = std::atan2(X - MOON_X, MOON_Y - Y) / juce::MathConstants<float>::twoPi * 12 - (float)l; turn -= 12 * std::round(turn / 12); w = (1 - sm(.30f, .56f, std::abs(turn))) * (1 - sm(36, 53, std::hypot(dx, dy))); }
-            else if (bead) w = (1 - sm(34, 51, std::abs(dx))) * (1 - sm(24, 33, std::abs(dy))); else if (hole) w = 1 - sm(40, 61, std::hypot(dx, dy)); else w = (1 - sm(48, 65, std::abs(dx))) * (1 - sm(18, 31, std::abs(dy)));
+            else if (bead) w = 1 - sm(13, 33.5f, std::hypot(dx * .68f, dy)); else if (hole) w = 1 - sm(40, 61, std::hypot(dx, dy)); else w = (1 - sm(48, 65, std::abs(dx))) * (1 - sm(18, 31, std::abs(dy)));
             const float on = sm(2, 22, (float)most) * w; const int A8 = juce::jlimit(0, 255, juce::roundToInt(255 * on)); ((juce::PixelARGB *)o.getPixelPointer(x, y))->setARGB((uint8_t)A8, (uint8_t)juce::jmin(A8, (int)((float)B[0] * on)), (uint8_t)juce::jmin(A8, (int)((float)B[1] * on)), (uint8_t)juce::jmin(A8, (int)((float)B[2] * on))); }
         made[(size_t)l] = im; });
     for (int i = 0; i < LAMPS; i++) lamp[i].light = pics::finished(made[(size_t)i]);
@@ -192,7 +193,7 @@ void Night::paint(juce::Graphics &g)
     if (!clip.toFloat().intersects(juce::Rectangle<float>(292, 292).withCentre({ MOON_X, MOON_Y }))) return;
     /* ink on the moon: the tones of the scale black, the others pale, a red brush around the root */
     const auto &sc = scales::SCALES[juce::roundToInt(panel.proc.value(KIND))]; const int root = juce::roundToInt(panel.proc.value(ROOT)); const bool on = panel.proc.value(SCALE) > .5f; uint32_t in = 0; for (int c : sc.st) in |= 1u << ((root + c) % 12);
-    const Colour black(0xff1a0b0b), pale(0xff7a5634); for (int i = 0; i < 12; i++) { const float a = (float)i * juce::MathConstants<float>::twoPi / 12; const bool yes = in >> i & 1; g.setColour(yes ? black.withAlpha(on ? .96f : .60f) : pale.withAlpha(on ? .62f : .50f)); panel.write(g, noteName(i), { MOON_X + RNAME * std::sin(a), MOON_Y - RNAME * std::cos(a) }, yes ? 19.5f : 17, .03f); }
+    const Colour black(0xff1a0b0b), pale(0xff6b4524); for (int i = 0; i < 12; i++) { const float a = (float)i * juce::MathConstants<float>::twoPi / 12; const bool yes = in >> i & 1; g.setColour(yes ? black.withAlpha(on ? .96f : .60f) : pale.withAlpha(on ? .88f : .60f)); panel.write(g, noteName(i), { MOON_X + RNAME * std::sin(a), MOON_Y - RNAME * std::cos(a) }, yes ? 19.5f : 17, .03f); }
     if (on) { const float a = (float)root * juce::MathConstants<float>::twoPi / 12; juce::Path p; p.addCentredArc(MOON_X + RNAME * std::sin(a), MOON_Y - RNAME * std::cos(a), juce::String(noteName(root)).length() > 1 ? 20.5f : 15.5f, 15.8f, .4f, 0, 6.02f, true); g.setColour(Colour(0xffb3201a).withAlpha(.9f)); g.strokePath(p, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
     const bool black5 = on && panel.proc.value(BLACK) > .5f; g.setColour(black.withAlpha(on ? .97f : .55f)); panel.write(g, sc.name, { MOON_X, MOON_Y - (black5 ? 16.f : 10.f) }, 37, .055f, 178); g.setColour(black.withAlpha(on ? .95f : .75f)); panel.write(g, on ? "ON " + juce::String(noteName(root)) : "SCALE OFF", { MOON_X, MOON_Y + (black5 ? 17.f : 27.f) }, 18, .10f); if (black5) panel.write(g, "BLACK KEYS", { MOON_X, MOON_Y + 41 }, 14, .06f);
 }
@@ -206,7 +207,7 @@ void Seal::paint(juce::Graphics &g)
     const auto c = getLocalBounds().toFloat().getCentre(); const auto r = juce::Rectangle<float>(103, 101).withCentre(c.translated(0, .5f));
     if (shown > .004f) {      /* light from inside: it runs out softly around the stone */
         for (int i = 12; i > 0; i--) { g.setColour(Colour(0xffff3a14).withAlpha(.022f * shown * (float)(13 - i) / 4)); g.fillRoundedRectangle(r.expanded((float)i * 1.35f), 9 + (float)i * 1.35f); }
-        juce::ColourGradient f(Colour(0xffffa050).withAlpha(.42f * shown), c, Colour(0xffff3a14).withAlpha(.16f * shown), c.translated(0, 62), true); g.setGradientFill(f); g.fillRoundedRectangle(r, 9); }
+        if (hot.isValid()) exact(g, hot, {}, (float)getWidth(), juce::jmin(1.0f, shown)); }
     if (isMouseOver() && !down) { g.setColour(GOLD.withAlpha(.55f)); g.drawRoundedRectangle(r.expanded(2.5f), 11, 1.4f); }
     if (panel.proc.midiLearn.isLearning(panel.proc.param(NOW)->getParameterIndex())) { g.setColour(INK); g.drawRoundedRectangle(r.expanded(4), 12, 2.5f); }
 }
@@ -216,6 +217,16 @@ void Seal::mouseDown(const juce::MouseEvent &e)
     down = true; grip.take(p); p->setValueNotifyingHost(1); panel.say("HAKUSHON!", 900);
 }
 void Seal::mouseUp(const juce::MouseEvent &) { if (!down) return; down = false; panel.proc.param(NOW)->setValueNotifyingHost(0); grip.letGo(); }
+
+/* the stone itself, alight from inside: red and gold both brighter, so that the writing stays clear */
+void Seal::fit(const pics::Rgb &a)
+{
+    const float s = (float)a.w / 1500.0f; const int n = juce::roundToInt((float)getWidth() * s), x0 = juce::roundToInt((float)getX() * s), y0 = juce::roundToInt((float)getY() * s); auto im = pics::blank(n, n);
+    { const juce::Image::BitmapData o(im, juce::Image::BitmapData::writeOnly); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+        const int X = x + x0, Y = y + y0; if (X >= a.w || Y >= a.h) continue; const uint8_t *q = &a.p[(size_t)((Y * a.w + X) * 3)]; const float qx = ((float)x + .5f) / s - 71.5f, qy = ((float)y + .5f) / s - 72.5f, dx = std::abs(qx * .9993f - qy * .038f), dy = std::abs(qx * .038f + qy * .9993f) /* (the stone lies a little askew) */, e = std::hypot(juce::jmax(0.0f, dx - 41.2f), juce::jmax(0.0f, dy - 41.7f)), A = 1 - sm(6.6f, 8.8f, e), in = 1 - .35f * std::hypot(dx, dy) / 72;
+        const int A8 = juce::roundToInt(255 * A); auto put = [&](float v) { return (uint8_t)juce::jlimit(0, A8, juce::roundToInt(A * v)); }; ((juce::PixelARGB *)o.getPixelPointer(x, y))->setARGB((uint8_t)A8, put((float)q[0] * 1.35f + 30 * in), put((float)q[1] * 1.45f + 40 * in), put((float)q[2] * 1.35f + 6 * in)); } }
+    hot = pics::finished(im);
+}
 
 /* ---- the petals */
 void Blossom::fit(double scale)
@@ -243,7 +254,7 @@ Panel::Panel(HatschiProcessor &p) : proc(p), window(*this), seal(*this)
     window.setBounds(0, 0, W, 560); addAndMakeVisible(window);
     auto bead = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(beads.add(new Bead(*this, pr, r))); }; bead(SCALE, { 699, 20, 95, 30 }); bead(BLACK, { 799, 20, 145, 30 }); bead(SPLIT, { 951, 20, 86, 30 }); bead(MPE, { 1045, 20, 74, 30 });
     for (int i = 0; i < 12; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds((int)KNOB_X[i % 6] - Control::SIDE / 2, (int)KNOB_Y[i / 6] - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
-    help.withZoom().withManual(kManual, "HATSCHI"); help.setBounds(316, 22, 28, 28); addAndMakeVisible(help); kofi.setBounds(352, 22, 28, 28); addAndMakeVisible(kofi);
+    help.withZoom().withManual(kManual, "HATSCHI"); help.setBounds(330, 22, 28, 28); addAndMakeVisible(help); kofi.setBounds(366, 22, 28, 28); addAndMakeVisible(kofi);
     seal.setBounds((int)SEAL_X - 72, (int)SEAL_Y - 72, 144, 144); addAndMakeVisible(seal); blossom.setBounds(0, 0, W, H); addAndMakeVisible(blossom);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", EMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff120807)); entry.setColour(juce::TextEditor::outlineColourId, EMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, EMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, EMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
@@ -264,7 +275,7 @@ void Panel::fit(double s)
         const auto im = pics::load("pointer_png").convertedToFormat(juce::Image::ARGB); const juce::Image::BitmapData q(im, juce::Image::BitmapData::readOnly); const int mw = im.getWidth(), mh = im.getHeight(); std::vector<uint8_t> c((size_t)(mw * mh * 4)); size_t k = 0;
         for (int y = 0; y < mh; y++) for (int x = 0; x < mw; x++) { const auto &z = *(const juce::PixelARGB *)q.getPixelPointer(x, y); c[k++] = z.getRed(); c[k++] = z.getGreen(); c[k++] = z.getBlue(); c[k++] = z.getAlpha(); }
         pointer.w = at(37 * 84); pointer.h = at(84); pointer.p.resize((size_t)(pointer.w * pointer.h * 4)); pics::scale(c.data(), mw, mh, mw * 4, pointer.p.data(), pointer.w, pointer.h, 4); } });
-    knobSize = cell; window.fit(dark, lit); blossom.fit(s); back = pics::finished(pics::image(dark)); for (auto *k : controls) k->drawn = -1; repaint();
+    knobSize = cell; window.fit(dark, lit); seal.fit(dark); blossom.fit(s); back = pics::finished(pics::image(dark)); for (auto *k : controls) k->drawn = -1; repaint();
 }
 void Panel::write(juce::Graphics &g, const juce::String &t, juce::Point<float> c, float h, float kern, float most) const
 {

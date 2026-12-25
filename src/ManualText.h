@@ -11,7 +11,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "STEP 4 Hold a note", "The vibrato comes in late and the breath slowly runs out." },
     { 'R', "STEP 5 Sneeze", "Push the mod wheel, or play hard after a rest, or press the red seal: the breath bursts through the tone. The SNEEZE knob sets how often he does it by himself." },
     { 'R', "STEP 6 Breathe", "Pressure, a breath controller (CC 2) or CC 11 blow harder." },
-    { 'R', "SPLIT Three flutes, one keyboard", "On: SHAKU plays from D4, LONG from A3, BASS below, and a bound line goes from one to the next. Click the flute to play one alone." },
+    { 'R', "SPLIT Three flutes, one keyboard", "On: SHAKU plays from D4, LONG from A3, BASS below, and a bound line goes from one to the next. With SCALE on the borders move with the root. Click the flute to play one alone." },
     { 'H', "Half holes", "" },
     { 'P', "D F G A C are open holes and sound clear. The tones between them are holes covered by half: softer, with more breath. So the same scale has another colour on another root of the same pipe, with SCALE off you hear it best.", "" },
     { 'H', "MPE keyboards", "" },

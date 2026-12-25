@@ -7,7 +7,7 @@ static const swtd::TipText kTips[] = {
     { "THE MOON", u8"The scale. Click the middle to pick one, click a tone to make it the root. The lamps on the gold ring are the tones you get." },
     { "SCALE", u8"On: only the five tones of the chosen scale come out of the keyboard. Off: all twelve." },
     { "BLACK KEYS", u8"With SCALE on: the five black keys are the five tones, the white keys are silent. Off: every key moves to the nearest tone." },
-    { "SPLIT", u8"On: three flutes share the keyboard, SHAKU from D4, LONG from A3, BASS below. A bound line goes from one to the next. Off: one flute plays every key." },
+    { "SPLIT", u8"On: three flutes share the keyboard, SHAKU from D4, LONG from A3, BASS below (with SCALE on this moves with the root). A bound line goes from one to the next. Off: one flute plays every key." },
     { "MPE", u8"Pressure and bend for every finger on its own (bend range 48). Off: channel pressure and a bend of 2." },
     { "EDGE", u8"How sharp the breath meets the edge. Down: soft and round. Up: more overtones, brighter." },
     { "AIR", u8"The breath around the tone." },

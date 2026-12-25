@@ -56,9 +56,10 @@ public:
     void mouseEnter(const juce::MouseEvent &) override { repaint(); }
     void mouseExit(const juce::MouseEvent &) override { repaint(); }
     void step(float dt);
+    void fit(const pics::Rgb &still);
     float glow = 0;
 private:
-    Panel &panel; bool down = false; float shown = 0; swtd::Grip grip;
+    Panel &panel; bool down = false; float shown = 0; swtd::Grip grip; juce::Image hot;
 };
 class Night : public juce::Component       /* the flute and the moon: what is clicked, what is lit */
 {
