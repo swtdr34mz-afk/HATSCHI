@@ -1,10 +1,12 @@
-"""PETER MAIER, the panel: a siku (two rows of cane, tones in turn) lying on Andean cloth, silver discs. One unit = 100 px, 1500 x 960, z = up. scene.py OUT.exr SPP PERCENT [x0 y0 x1 y1]"""
+"""PETER MAIER, the panel: a siku (two rows of cane, tones in turn) lying on Andean cloth, silver discs. One unit = 100 px, 1500 x 960, z = up. scene.py OUT.exr SPP PERCENT [x0 y0 x1 y1]
+MODE (environment): use = the draft with values; dark, lit = the plugin's two pictures, nothing and everything alight; grey, black = the light and the shine on the stones; albedo = their colour"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from common import *; import common as C, cloth, numpy as np
 OUT,SPP,PC=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); TMP='/tmp/pmtex'; os.makedirs(TMP,exist_ok=True)
 KN=[('EDGE',.50),('AIR',.50),('WOOD',.22),('WARM',.40),('LIFE',.50),('GLISS',.30),('VIB',.55),('RATE',.53),('ROOM',.34),('SIZE',.64),('VOLUME',.71)]
 KX=[106+166*i for i in range(6)]+[189+166*i for i in range(5)]; KY=[574]*6+[782]*5; DX,DY,DR=1272,664,1.96; SW=(836,936,1072); LIT=(.012,.62,.52); PLAYED=8
 X=lambda px:(px-750)/100; Y=lambda py:(480-py)/100
+MODE=os.environ.get('MODE','use'); PLUG=MODE!='use'; ALL=MODE=='lit'
 sc=C.reset(5); np.random.seed(4)
 def tex(name,col,h,rough=.85,bump=.9,dist=.02,sheen=.3):
     im=bpy.data.images.new(name,col.shape[1],col.shape[0],float_buffer=True); im.colorspace_settings.name='Non-Color'; im.pixels.foreach_set(np.dstack([col,h])[::-1].astype('f4').ravel()); im.pack() if 0 else None
@@ -53,7 +55,7 @@ def pipe(x,yb,zb,L,R,i,lit,node):
     pr=np.array(pr); oval=1+.018*np.cos(2*th+i); P=np.stack([np.outer(oval*np.cos(th+.0),pr[:,0]),np.outer(np.sin(th)/oval,pr[:,0]),np.repeat(pr[None,:,1],ns,0)],-1); top=pr[:,1]>L-.03; P[:,:,2]+=smooth(L-.6,L,pr[:,1])[None]*(-.10*R*np.cos(2*th))[:,None]; P[:,:,2]+=top*(.004*np.sin(3*th+i*2)+.004*np.sin(11*th+i))[:,None]
     me=grid(P,None,None,CANE[i%3],'pipe',True); attr(me,'dark',np.repeat(pr[None,:,2],ns,0)); q=Vector(AX).to_track_quat('Z','Y'); o=bpy.data.objects.new('pipe',me); sc.collection.objects.link(o); o.rotation_mode='QUATERNION'; o.rotation_quaternion=q; o.location=(x,yb,zb)
     mo=Vector((x,yb,zb))+Vector(AX)*L
-    if lit:
+    if (ALL if PLUG else lit):
         for d,e in ((.30,26),(1.0,40)):
             l=bpy.data.lights.new('b','POINT'); l.energy=e; l.color=(.03,1,.82); l.shadow_soft_size=.12; b=bpy.data.objects.new('b',l); sc.collection.objects.link(b); b.location=mo-Vector(AX)*d
         l=bpy.data.lights.new('b','POINT'); l.energy=12; l.color=(.03,1,.82); l.shadow_soft_size=.3; b=bpy.data.objects.new('b',l); sc.collection.objects.link(b); b.location=mo+Vector(AX)*.42
@@ -87,15 +89,21 @@ def vein(m):
     nt=m.node_tree; b=nt.nodes['Principled BSDF']; L=nt.links.new; tc=nt.nodes.new('ShaderNodeTexCoord'); oi=nt.nodes.new('ShaderNodeObjectInfo'); ad=nt.nodes.new('ShaderNodeVectorMath'); L(tc.outputs['Object'],ad.inputs[0]); L(oi.outputs['Location'],ad.inputs[1]); n=nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=3.1; n.inputs['Detail'].default_value=9; n.inputs['Distortion'].default_value=1.4; L(ad.outputs[0],n.inputs['Vector']); r=nt.nodes.new('ShaderNodeValToRGB'); e=r.color_ramp.elements; e[0].position=.36; e[0].color=(.010,.13,.125,1); e[1].position=.62; e[1].color=(.05,.36,.31,1)
     for p,c in ((.485,(.02,.24,.22,1)),(.50,(.035,.018,.008,1)),(.515,(.03,.27,.25,1))): q=e.new(p); q.color=c
     L(n.outputs[0],r.inputs[0]); L(r.outputs[0],b.inputs['Base Color'])
-vein(STONE); FACE=C.lathe([(.0001,.0),(.405,.0),(.405,.10),(.385,.135),(.33,.165),(.24,.187),(.12,.20),(.01,.204)],STONE,96)
+if MODE in ('grey','black'):
+    b=STONE.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[.18 if MODE=='grey' else 0.]*3,1)
+else:
+    vein(STONE)
+    if MODE=='albedo': nt=STONE.node_tree; b=nt.nodes['Principled BSDF']; e=nt.nodes.new('ShaderNodeEmission'); nt.links.new(b.inputs['Base Color'].links[0].from_socket,e.inputs[0]); o=[n for n in nt.nodes if n.type=='OUTPUT_MATERIAL'][0]; nt.links.new(e.outputs[0],o.inputs['Surface'])
+FACE=C.lathe([(.0001,.0),(.405,.0),(.405,.10),(.385,.135),(.33,.165),(.24,.187),(.12,.20),(.01,.204)],STONE,96)
 def disc(x,y,name,val,k):
     r_=np.random.default_rng(k); n=960; nr=230; th=np.linspace(0,2*np.pi,n,endpoint=False); r=np.concatenate([np.linspace(.38,.875,170),np.linspace(.88,1.0,60)]); TH,RR=np.meshgrid(th,r,indexing='ij'); im=cloth.relief(name); im=cloth.cv2.GaussianBlur(im,(0,0),3.2); N=im.shape[0]; px=(N/2+N/2*RR*np.sin(TH)).astype('f4'); py=(N/2-N/2*RR*np.cos(TH)).astype('f4'); up=cloth.cv2.remap(im,px,py,cloth.cv2.INTER_LINEAR); up=smooth(.25,.75,up)
     ring=smooth(.462,.478,RR)*(1-smooth(.852,.868,RR)); z=.085*up*ring+(1-ring)*.105; z+=.030*np.exp(-((RR-.435)/.018)**2)
     beads=np.abs(np.cos(TH*42)); z+=np.where((RR>.885)&(RR<.945),.050*np.sqrt(np.clip(1-((RR-.915)/.03)**2,0,1))*np.sqrt(np.clip(1-(1-beads)**2*1.0,0,1))*(.3+.7*beads),0); z-=.10*smooth(.955,1.0,RR)**2; z+=.004*np.sin(TH*3+k)+.003*np.sin(TH*7+k*2)*RR
-    a=(TH-math.pi*1.25)%(2*np.pi); on=(a<val*1.5*np.pi).astype('f4'); gl=on*ring*(1-smooth(.05,.45,up))*(.40+.60*np.exp(-((RR-.60)/.16)**2))*(.78+.22*np.sin(TH*9+k)*np.sin(RR*31+TH*4))*(.75+.25*np.abs(np.cos(TH*42))); dead=(a>1.5*np.pi)
+    a=(TH-math.pi*1.25)%(2*np.pi); on=((a<1.5*np.pi)*(1. if ALL else 0.) if PLUG else (a<val*1.5*np.pi)).astype('f4'); gl=on*ring*(1-smooth(.05,.45,up))*(.40+.60*np.exp(-((RR-.60)/.16)**2))*(.78+.22*np.sin(TH*9+k)*np.sin(RR*31+TH*4))*(.75+.25*np.abs(np.cos(TH*42))); dead=(a>1.5*np.pi)
     edge=smooth(.02,.5,up)*(1-smooth(.6,1.,up)); dk=np.clip(ring*(1-up)*1.0+.55*edge*ring+.6*np.exp(-((RR-.878)/.008)**2)+.6*np.exp(-((RR-.952)/.006)**2)+.5*np.exp(-((RR-.459)/.006)**2),0,1)
     rot=r_.normal()*.0; R=.765; P=np.dstack([RR*np.sin(TH)*R,RR*np.cos(TH)*R,z*.95+.03]); me=grid(P,None,None,SIL,'disc',True); attr(me,'dark',dk); attr(me,'glow',gl*.95)
-    tilt=(r_.normal()*.008,r_.normal()*.008,0); o=link(me,'disc',None,(x,y,.0),tilt); s=bpy.data.objects.new('stone',FACE); sc.collection.objects.link(s); s.location=(x,y,.09); s.scale=(.765,.765,1.); an=math.pi*1.25+val*1.5*math.pi; s.rotation_euler=(0,0,-an)
+    tilt=(r_.normal()*.008,r_.normal()*.008,0); o=link(me,'disc',None,(x,y,.0),tilt); s=bpy.data.objects.new('stone',FACE); sc.collection.objects.link(s); s.location=(x,y,.09); s.scale=(.765,.765,1.); an=0. if PLUG else math.pi*1.25+val*1.5*math.pi; s.rotation_euler=(0,0,-an)
+    if PLUG: return
     # the pointer: a silver-set slit of light in the stone
     q=.205; ps=(x+q*math.sin(an),y+q*math.cos(an),.272); b=box(*ps,.070,.180,.020,SILP,.018,rot=(0,0,-an)); b=box(ps[0],ps[1],ps[2]+.008,.030,.138,.020,GLOW,.009,rot=(0,0,-an))
 SILP=mat('silverplain',(.74,.70,.64),.22,1,.05,30)
