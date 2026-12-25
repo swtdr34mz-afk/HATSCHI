@@ -9,5 +9,5 @@ void st(void *e, int i, float x) { auto &p = ((E *)e)->p; auto &s = p.s; switch 
 void steps(void *e, const float *x, int n) { auto &p = ((E *)e)->p; p.nSteps = n; for (int i = 0; i < n; ++i) p.steps[i] = x[i]; }
 void on(void *e, int k, float v, float c) { ((E *)e)->p.noteOn(k, v, -1, 1, c); } void off(void *e, int k) { ((E *)e)->p.noteOff(k); }
 void rn(void *e, float *l, float *r, int n) { ((E *)e)->p.render(l, r, n); }
-int mp(int key, int mode, int scale, int root) { auto t = scales::map(key, mode, scale, root); return t.on ? t.key : -1; } int pp(int root) { return scales::pipe(root); } int ns() { return scales::NSCALES; } int tn(int s, int i) { return scales::SCALES[s].st[i]; } const char *nm(int s) { return scales::SCALES[s].name; }
+int mp(int key, int mode, int scale, int root) { auto t = scales::map(key, mode, scale, root); return t.on ? t.key : -1; } int pp(int scale, int root) { return scales::pipe(scale, root); } int ns() { return scales::NSCALES; } int tn(int s, int i) { return scales::SCALES[s].st[i]; } int nn(int s) { return scales::SCALES[s].n; } const char *nm(int s) { return scales::SCALES[s].name; }
 }
