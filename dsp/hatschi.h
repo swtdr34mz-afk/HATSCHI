@@ -64,7 +64,7 @@ struct Hall {   /* where the player stands: a dozen reflections, each a little d
     void init(float s) { sr = s; d.init((int)(s * .12f)); static const float ms[2][9] = {{6.1f, 11.3f, 14.9f, 21.7f, 27.1f, 34.3f, 41.9f, 53.3f, 67.7f}, {7.9f, 9.7f, 17.3f, 19.9f, 29.3f, 37.1f, 46.1f, 57.7f, 71.3f}}; for (int c = 0; c < 2; ++c) for (int i = 0; i < 9; ++i) { n[c][i] = (int)(ms[c][i] * .001f * s); g[c][i] = .42f * std::exp(-ms[c][i] / 38.f) * ((i * 5 + c * 3) % 7 < 3 ? -1.f : 1.f); } }
     void run(float x, float &l, float &r) { d.push(x); float o[2]{}; for (int c = 0; c < 2; ++c) for (int i = 0; i < 9; ++i) o[c] += g[c][i] * d.tap(n[c][i]); for (int c = 0; c < 2; ++c) z[c] += .35f * (o[c] - z[c]); l = z[0]; r = z[1]; }
 };
-struct Knobs { int inst = SHAKU; float air = .5f, vib = .5f, vibHz = 4.6f, life = .5f, wood = .5f, reed = .65f, room = 0, size = .45f, volume = .8f, legato = .5f, slide = 0, warm = .5f, inhale = 0, sag = 0, cleanUp = 0; bool mono = true; Seat seat; };
+struct Knobs { int inst = SHAKU; float air = .5f, vib = .5f, vibHz = 4.6f, life = .5f, wood = .5f, reed = .65f, room = 0, size = .45f, volume = .8f, legato = .5f, slide = 0, warm = .5f, inhale = 0, sag = 0, cleanUp = 0, sneeze = .5f; bool mono = true; Seat seat; };
 /* CLEAN UP: how much of its ground a note leaves to the lowest one that sounds */
 inline float room(float key) { const float x = clampf((62 - key) / 12, 0, 1); return 6.5f * x * x * (3 - 2 * x); }
 /* SLIDE: how a wind player slides, not how a synth does. 0..1 along the way -> how far the pitch is.
@@ -79,7 +79,8 @@ struct Players {
     float steps[8]{}, recent[8]{}; int nSteps = 0, nRecent = 0; float turn = 0;
     int pipe = 0;             /* a longer (-) or shorter (+) pipe, semitones from the one in D: scales.h */
     bool across = false;      /* SPLIT: a bound line may go on to another ney, in the same breath and with the same fingers' quickness; only the colour is the other tube's */
-    Guard guard;
+    Guard guard; const float *semis = nullptr;      /* another tuning (MTS-ESP): what to add to every key */
+    int sneezes = 0;          /* counts them, for the picture */
     /* no two notes of a chord get the same place in time: steps of the golden section, a little shaken */
     float next() { turn += .618034f + .08f * dice.bi(); turn -= std::floor(turn); return turn; } float roll() { return .5f + .5f * dice.bi(); }
     static float halfHole(float off) { return smooth((std::fabs(off) - .22f) / .18f); }      /* a quarter tone is a hole covered by half: duller, airier, less steady */
@@ -108,9 +109,9 @@ struct Players {
         return up ? std::min(best, 3.f) : -std::min(best, 3.f); }
     /* a held note tries to break out: over or under the pitch, a finger brushes the next tone, the breath sags, the octave */
     void event(Solo &p) {
-        const float W = wild(), at = (float)p.key + p.tune0, q[7] = {.10f, .20f, .05f + .10f * W, .36f, .02f + .08f * W, .05f + .10f * W, p.curDyn > .55f ? .05f + .22f * W : 0.f}; p.eKind = p.eLast = p.pick(q, 7, p.eLast); p.crackTo = p.growlTo = 0;
+        const float W = wild(), at = (float)p.key + p.tune0, q[7] = {.10f, .20f, .05f + .10f * W, .36f, .02f + .08f * W, .05f + .10f * W, p.curDyn > .55f ? (.05f + .22f * W) * often() : 0.f}; p.eKind = p.eLast = p.pick(q, 7, p.eLast); p.crackTo = p.growlTo = 0;
         switch (p.eKind) { case 0: case 1: p.eT = p.un(.07f, .19f); p.eA = p.un(.24f, .56f) * (.6f + .8f * W) * (p.eKind ? -1.f : 1.f); p.eP = p.un(.7f, 1.35f); break; case 2: p.eT = p.un(.045f, .075f); p.eA = near(at, p.u() < .75f); break; case 3: p.eT = p.un(.55f, 1.15f); p.eA = -p.un(.22f, .48f) * (1 + .5f * W); break;
-            case 6: p.eT = .5f; p.eA = 0; sneeze(p, p.un(.55f, .95f) * much(), false); break;
+            case 6: p.eT = .5f; p.eA = 0; sneeze(p, p.un(.55f, .95f) * much() * hard(), false); break;
             case 5: p.eT = p.un(.18f, .50f); p.eA = p.un(-.10f, .12f); p.growlTo = p.un(.07f, .13f + .09f * std::min(1.f, W)) * much() * (.5f + .5f * p.curDyn); break;      /* the throat joins in */
             default: p.eT = p.un(.06f, .15f); p.eA = p.un(-.25f, .35f); p.crackTo = p.un(.35f, .5f + .5f * std::min(1.f, W)) * much(); }
         p.eWait = p.eT + p.un(.6f, 2.2f) * (1 - .6f * std::min(1.f, W)) + .15f; }
@@ -128,7 +129,11 @@ struct Players {
         p.crack += (cr - p.crack) * (1 - std::exp(-dt / .004f)); p.soulDb += (db - p.soulDb) * (1 - std::exp(-dt / .006f));
         if (p.gate) p.soul = M * to; else if (p.fall != 0) p.soul += (p.fall * smooth(p.tRel / p.fallT) - p.soul) * (1 - std::exp(-dt / .006f)); }
     /* THE SNEEZE (muraiki): the breath bursts through the tone. a = how hard */
-    void sneeze(Solo &p, float a, bool atOnce) { p.snT = 0; p.snA = a; p.snUp = atOnce ? .012f : p.un(.16f, .30f); p.snDown = atOnce ? p.un(.10f, .16f) : p.un(.14f, .26f); }
+    float often() const { const float x = s.sneeze; return x < .5f ? 2 * x : 1 + 5 * (2 * x - 1) * (2 * x - 1); }      /* the SNEEZE knob: never, the approved player in the middle, all the time */
+    float hard() const { return s.sneeze < .5f ? .6f + .8f * s.sneeze : 1 + .4f * (s.sneeze - .5f); }
+    void sneezeNow(float a) { for (auto &p : v) if (p.on && p.gate) { sneeze(p, a, true); p.snUp = .045f; p.snDown = .30f; p.ebb *= .25f; } }      /* the red seal: one that lasts, with fresh breath */
+    float burst() const { float x = 0; for (auto &p : v) if (p.on) x = std::max(x, p.sn * std::min(1.f, p.env)); return x; }
+    void sneeze(Solo &p, float a, bool atOnce) { ++sneezes; p.snT = 0; p.snA = a; p.snUp = atOnce ? .012f : p.un(.16f, .30f); p.snDown = atOnce ? p.un(.10f, .16f) : p.un(.14f, .26f); }
     void allOff() { for (auto &p : v) p.gate = false; }
     static float way(const Solo &p) { return p.sliding ? slidePath(p.glide, p.leapN) : smooth(p.glide); }
     /* like leaning into the next key on an MPE keyboard: the pressure hurries or holds back the slide (0..1), it never stops on the way */
@@ -150,7 +155,7 @@ struct Players {
         p->on = p->gate = true; p->ch = ch; p->hand = -1; p->sliding = false; p->veil = 0; p->in = in; p->key = key; p->tune0 = off; p->halfTo = shut(in, (float)key, off); p->half = p->halfTo; p->growl = p->growlTo = 0; { const float fresh = smooth((rest - .06f) / .30f); p->speak = fresh; p->first = fresh * std::min(1.f, 1.7f * s.life) * (2.8f + 2.8f * p->r.bi()); }      /* only after a rest, inside a line a note is there at once */ p->quiet(); for (auto &q : p->push) q.t = 99; p->blowIn(p->un(6, 10)); p->leanAt = p->un(.9f, 1.8f); p->breath = p->vin = 0; p->soul = 0; p->fall = 0; p->vel = vel; p->curDyn = blow(ch, vel); p->f = p->fFrom = hz; p->glide = p->x = 1; p->t = p->tRel = p->tNote = 0; p->env = 0; p->age = clock; p->ph = 0; p->inc = 0; p->tick = 0; p->dip = 0; p->chiff = .75f + .35f * p->r.bi(); p->leapUp = 0; p->lungs = 1; p->inhT = -1; p->inh = 0; { float u = p->r.bi() * .5f + .5f; p->att = p->vel > .78f ? 0 : u < .45f ? 1 : u < .8f ? 0 : 2; } /* t, d, h: three ways to start a note */ p->pre = (p->att == 2 ? .055f : p->att == 1 ? .030f : .018f) * std::sqrt(clampf(262.f / hz, .5f, 4.f)) * (false ? .4f : 1); p->heavy = s.sag; p->wait = p->held = p->owe = p->rise = p->curve = p->under = 0; p->cut = -1; p->leave = false;
         if (s.sag > 0) { const float h = s.sag, weak = 1.25f - .5f * vel, lip = false ? .65f : 1.f; p->wait = std::min(most, h * (.003f + .050f * next()) * weak); p->rise = h * (.03f + .13f * roll()) * weak * lip; p->curve = h * 1.3f * roll(); p->under = h * (4 + 14 * roll()) * lip * (roll() < .15f ? -.5f : 1.f); p->pre *= 1 + 1.4f * h * roll(); p->chiff *= 1 + h * (.9f * roll() - .6f); p->curDyn *= full(*p); }
         p->hush = false; p->veiled = .5f * p->halfTo; p->dinc = 0; p->ebb = 0; p->sn = 0; p->snT = 99; p->scoop = 0; p->scoopT = .03f; if (p->speak > .3f) { const float z = p->u(); p->scoop = z < .5f ? p->un(18, 55) : z < .8f ? -p->un(25, 80) : 0; p->scoop *= .4f + s.life; p->scoopT = p->un(.030f, .060f); }
-        if (vel > .90f && rest > .12f) sneeze(*p, clampf((vel - .84f) * 5, .3f, .75f) * much(), true);
+        if (s.sneeze > .02f && vel > .90f - std::max(0.f, s.sneeze - .5f) * .4f && rest > .12f) sneeze(*p, clampf((vel - .84f) * 5, .3f, .75f) * much() * hard(), true);
         p->thump = .6f; p->vph = .25f * p->r.bi() + .5f; p->pan = s.mono ? 0 : s.seat.at((float)key);
         std::fill(p->a, p->a + K, 0.f); std::fill(p->da, p->da + K, 0.f); std::fill(p->ag, p->ag + 6, 0.f); p->tube.clear(); p->tl = p->press = 0;
         colour(*p, false); p->from = p->to;
@@ -196,7 +201,7 @@ struct Players {
             if (p.crack > .002f) g *= k & 1 ? 1 + 1.2f * p.crack : 1 - .8f * p.crack; if (p.crack > .002f && k == 1) g += .55f * p.crack * p.a[0]; p.da[k] = (g - p.a[k]) / CB; }
         /* pitch: in tune, alive */
         float cents = 100 * p.soul + std::min(alive, 1.2f) * JM * (1 + .9f * p.half) * p.jz + life * (2.6f * p.jit + 4.5f * p.slow + .8f * clampf(p.jit2, -2, 2)) + (13.f + 9 * std::min(1.f, wheel)) * sv * vb - (reed ? 14 : 22) * std::exp(-std::max(0.f, p.t - p.pre) / (.026f * low)) * (1.2f - .6f * p.vel) - p.scoop * std::exp(-std::max(0.f, p.t - p.pre) / p.scoopT) - (p.under != 0 ? p.under * std::exp(-std::max(0.f, p.t - p.pre) / (.8f * p.rise + .02f)) : 0.f) - 9 * p.dip * .5f + (p.gate ? 0 : -9 * (1 - e)) + p.veil * life * (5.f * p.jit + 6.f * p.w1[1]);
-        { const float to = hzNow * std::exp2(cents / 1200 + bent(p.ch) / 12) / sr; if (p.inc <= 0) { p.inc = to; p.dinc = 0; } else p.dinc = (to - p.inc) / CB; }
+        { const float to = hzNow * std::exp2(cents / 1200 + (bent(p.ch) + (semis ? semis[p.key & 127] : 0.f)) / 12) / sr; if (p.inc <= 0) { p.inc = to; p.dinc = 0; } else p.dinc = (to - p.inc) / CB; }
         /* THE AIR. It is there before the tone. Low notes: lips wide, slow broad air, much of it misses the edge. High notes:
            a small opening, thin fast air, brighter and less of it. It never stands still: gusts, a slow drift per colour,
            it swells with the vibrato and it runs out towards the end of a long breath */

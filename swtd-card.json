@@ -1,0 +1,13 @@
+{
+  "swtdCard": 1,
+  "plugin": "HATSCHI",
+  "shelf": "INSTR",
+  "kind": "wind",
+  "tile": { "code": "HTS", "name": "HATSCHI", "body": "#120a0c", "accent": "#ff5a2a" },
+  "pitch": "mpe",
+  "tip": {
+    "roles": ["lead"],
+    "genres": ["weird"],
+    "text": "HATSCHI is a shakuhachi that sneezes. Push the wheel on a long note and the breath tears through it."
+  }
+}

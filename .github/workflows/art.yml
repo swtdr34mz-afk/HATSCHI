@@ -25,11 +25,12 @@ jobs:
           cache: pip
           cache-dependency-path: tools/design/jobs.txt
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 >/dev/null
-          pip install -q bpy==5.3.1 scipy opencv-python-headless OpenEXR
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 libcairo2 >/dev/null
+          pip install -q bpy==5.3.1 scipy opencv-python-headless OpenEXR cairocffi pillow
       - run: sh tools/design/job.sh "$PWD/out" ${{ matrix.job }} && ls -la out
       - uses: actions/upload-artifact@v4
         with:
           name: art-${{ matrix.job }}
           path: out/*.exr
+          if-no-files-found: error
           retention-days: 5
