@@ -1,9 +1,8 @@
 # HANDOFF - HATSCHI (shakuhachi: the approved player of WUESTENWIND, coloured by a real shakuhachi, all calculated)
 
 ## State (25.12.2026)
-- The plugin is built. Sound (listening example 1) and look are approved. Test version: pull request with `test` + `hold` (Windows only).
-- Next: the owner's word on the test version. For the release: take off `test` and `hold`, add `mac`; the note carries [major], so it becomes 1.0. Then homepage card, manual, thumbnail, Discord (the postman). The owner has a thumbnail of his own.
-- No word yet on the eight scales (example 2).
+- Sound, look and the white-key scales are approved, released as 1.0 on 25.12.2026 (homepage card, manual and Discord post with it).
+- Nothing open. New wishes and bugs come through the bug chat.
 - The colour was measured on a concert recording the owner sent. Player and rights unknown: never put the recording here, never claim a free licence.
 
 ## Decisions
