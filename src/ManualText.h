@@ -5,8 +5,8 @@
 static const swtd::ManLine kManual[] = {
     { 'P', "A shakuhachi, the bamboo flute of Japan, in three lengths. Everything is calculated while you play, by a player whose breath sometimes bursts out. Hence the name.", "" },
     { 'H', "A night piece in 10 seconds", "" },
-    { 'R', "STEP 1 SCALE is on", "Only the five tones of the scale come out of the keyboard. Switch it off for all twelve." },
-    { 'R', "STEP 2 Pick the scale", "Click the middle of the moon for the scale, a tone around it for the root. The pipe gets longer or shorter with the root, as a player would take another flute. BLACK KEYS puts the five tones on the five black keys." },
+    { 'R', "STEP 1 SCALE is on", "The white keys play the scale, tone by tone, and middle C is the root. Five white keys further it comes round again. The black keys are silent. Switch SCALE off for all twelve tones." },
+    { 'R', "STEP 2 Pick the scale", "Click the middle of the moon for the scale, a tone around it for the root. The pipe gets longer or shorter with the root, as a player would take another flute. BLACK KEYS puts the five tones on the five black keys instead." },
     { 'R', "STEP 3 Bind the notes", "Hold a key and press the next one: a finger opens or closes a hole. SLIDE makes it glide." },
     { 'R', "STEP 4 Hold a note", "The vibrato comes in late and the breath slowly runs out." },
     { 'R', "STEP 5 Sneeze", "Push the mod wheel, or play hard after a rest, or press the red seal: the breath bursts through the tone. The SNEEZE knob sets how often he does it by himself." },

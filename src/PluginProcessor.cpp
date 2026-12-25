@@ -73,7 +73,7 @@ void HatschiProcessor::lift(int code) { const int n = code < 0 ? -1 - code : cod
 void HatschiProcessor::play(int n, float v, int ch)
 {
     if (tuning.skips(n)) return;
-    const bool on = value(SCALE) > .5f; const int root = juce::roundToInt(value(ROOT)); const auto t = scales::map(n, on ? (value(BLACK) > .5f ? scales::BLACK : scales::SNAP) : scales::OFF, juce::roundToInt(value(KIND)), root); tone[n] = t; if (!t.on) return;
+    const bool on = value(SCALE) > .5f; const int root = juce::roundToInt(value(ROOT)); const auto t = scales::map(n, on ? (value(BLACK) > .5f ? scales::BLACK : scales::WHITE) : scales::OFF, juce::roundToInt(value(KIND)), root); tone[n] = t; if (!t.on) return;
     solo.pipe = on ? scales::pipe(root) : 0; tapKey = -1; press(n, v, ch); soloNote = n; solo.noteOn(t.key, v, fluteOf(t.key), ch);
 }
 void HatschiProcessor::stop(int n)

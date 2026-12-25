@@ -8,6 +8,7 @@
 
 ## Decisions
 - INIT = the approved example (`DEF` in `src/PluginProcessor.h`), SNEEZE .50 = the approved player bit for bit; the volume alone is 4.5 dB lower than in the example.
+- SCALE on: the scale runs over the white keys tone by tone (middle C = root), black keys silent; BLACK KEYS the other way round. Moving every key to the nearest tone (SNAP) was rejected on 25.12.: two white keys gave the same tone and seemed dead.
 - Three signature sounds: MOON OVER FUJI, SNOW ON CEDAR, HAY FEVER. SIZE above .75 rings longer than ten seconds, keep the sounds below.
 - The seal (`now`, HAKUSHON) is a parameter, so it can lie on a MIDI button; saved projects never sneeze when they open.
 
