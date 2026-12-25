@@ -169,6 +169,7 @@ void Siku::mouseDown(const juce::MouseEvent &e)
     if (at == GLASS) menu(); else if (at == RING) set(ROOT, root); else if (const int i = who(e.getPosition()); i >= 0) { blowing = true; panel.proc.touch(i); }
 }
 void Siku::mouseDrag(const juce::MouseEvent &e) { if (!blowing) return; if (const int i = who({ e.x, juce::jlimit(130, 300, e.y) }); i >= 0) panel.proc.touch(i); }
+Siku::~Siku() { if (blowing) panel.proc.touch(-1); }
 void Siku::mouseUp(const juce::MouseEvent &) { if (blowing) panel.proc.touch(-1); blowing = false; }
 void Siku::mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w)
 {
@@ -360,7 +361,7 @@ PeterMaierEditor::PeterMaierEditor(PeterMaierProcessor &p) : AudioProcessorEdito
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) { const auto a = d->userArea; const double part = s > 0.1 ? 0.92 : 0.70, most = juce::jmin(a.getWidth() * part / Panel::W, a.getHeight() * part / Panel::H); s = s > 0.1 ? juce::jmin(s, most) : juce::jmin(1.0, most); }
     if (s <= 0.1) s = 0.8;
     s = juce::jlimit(0.4, 2.0, s); setSize(juce::roundToInt(Panel::W * s), juce::roundToInt(Panel::H * s)); ready = true; sharp();
-    tips = std::make_unique<swtd::Tips>(this, "petermaier", kTips);
+    tips = std::make_unique<swtd::Tips>(this, "peter-maier", kTips);
     tips->setFinder([this](juce::Component &c, juce::Point<int> at) {
         swtd::Found f; if (auto *k = dynamic_cast<pm_ui::Control *>(&c)) { f.param = proc.param(k->param); f.label = DEF[k->param].name; }
         else if (auto *b = dynamic_cast<pm_ui::Bead *>(&c)) f.label = DEF[b->param].name;

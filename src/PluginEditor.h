@@ -48,6 +48,7 @@ class Siku : public juce::Component        /* the pipes and the sun disc: what i
 {
 public:
     explicit Siku(Panel &p) : panel(p) {}
+    ~Siku() override;                         /* a pipe that is still blown with the mouse stops with the window */
     void paint(juce::Graphics &) override;
     bool hitTest(int x, int y) override { return who({ x, y }) >= 0 || onDisc({ x, y }) != NOWHERE; }
     void mouseMove(const juce::MouseEvent &) override;
@@ -107,7 +108,7 @@ public:
     Siku window; Mist mist;
     float quiet = 0;                                                    /* seconds since the host last asked for sound */
     bool unseen = false;                                                /* (tests: the breath rises without a window) */
-    Cup kofi; Help help { "petermaier" };
+    Cup kofi; Help help { "peter-maier" };
     juce::Image back; pics::Rgb dark, lit, stones; double px = 0; int knobSize = 0; juce::Typeface::Ptr face;
 private:
     void timerCallback() override;
