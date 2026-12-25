@@ -1,17 +1,20 @@
 """The panel: a shakuhachi on black lacquer painted with gold, at night under a full moon; a branch of blossoms; the knobs sit in twelve sword guards of iron.
-   python3 scene.py OUTDIR PERCENT SAMPLES WHAT [x y w h [suffix]]      WHAT: look = all of it
+   python3 scene.py OUTDIR PERCENT SAMPLES WHAT [x y w h [suffix]]      WHAT: look = all of it; the parts for the plugin: panel (no pointers, no loose petals, nothing lit), lit (the same with every guard and every finger hole alight),
+   turnJ (panel with the caps, turned by J twenty-fourths of 72 degrees: the crest comes round five times), pointer (alone, 37 places of its way), petals (alone: six petals, each in 16 places of its tumbling)
    1 unit = 100 panel units, camera high above, tilted a little (as in WUESTENWIND and TRAUERKLOSS)"""
 import sys,os,re; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, common as C, painted as P; from common import *
 from mathutils import Matrix
 from scipy import ndimage as nd
-out,pct,spp,what=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; os.makedirs(out,exist_ok=True); LOOK=what=='look'
+out,pct,spp,what=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; os.makedirs(out,exist_ok=True); mode=re.sub(r'\d','',what); LOOK=what=='look'; J_=int(re.sub(r'\D','',what) or 0)
 s=C.reset(8); s.view_settings.view_transform='Raw'; s.view_settings.look='None'; TILT=math.radians(13); DIST=34.; fine=pct>70; pi=math.pi
 def U(px,py,z=0.):      # the place in the world, at height z, that the camera sees at this point of the panel
     a,b=(px-750)/(100*DIST),(480-py)/(100*DIST); ct,st_=math.cos(TILT),math.sin(TILT); d=(a,st_+b*ct,-ct+b*st_); t=(z-ct*DIST)/d[2]; return a*t,-st_*DIST+d[1]*t
 st=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
 # ---------------------------------------------------------------- places, also read by draft.py
-KX=[106+166*i for i in range(6)]; KY=(536,772); VAL=[.55,.50,.42,.35,.55,.45,.62,.40,.0,.30,.62,.80]; SW=(714,814,966,1060); HOLES=(178,334,490,722); FY=226; SEAL=(1096,820)
+KX=[106+166*i for i in range(6)]; KY=(536,772); VAL=[.55,.50,.42,.35,.55,.45,.62,.40,.0,.30,.62,.80]; SW=(714,814,966,1060)
+if not LOOK: VAL=[1. if mode=='lit' else 0.]*12
+HOLES=(178,334,490,722); FY=226; SEAL=(1096,820)
 # ---------------------------------------------------------------- materials with short names
 class M:
     def __init__(m,name): m.m=bpy.data.materials.new(name); m.m.use_nodes=True; m.nt=m.m.node_tree; m.b=m.nt.nodes['Principled BSDF']
@@ -90,11 +93,12 @@ def flute():
     Re=R[:,-1]; t=A; face=[]; at_=[]
     for k,(q,dx,dk,pl) in enumerate(((1.,0.,.3,0),(.985,.030,.2,.3),(.95,.052,.0,.7),(.80,.060,.0,.9),(.66,.058,.05,.8),(.60,.045,.25,.6),(.585,.01,.9,.0))): rr=Re*q if q>.7 else R0*(q/.66)*.80; face.append(np.stack([np.full_like(t,END+dx),-rr*np.sin(t),rr*np.cos(t)],-1)); at_.append((dk,pl))
     fa=np.array(face); g_=np.arange(len(fa))[:,None]*.06+np.zeros_like(t); grid(fa,BAM,'face',True,par=F,gx=(np.sin(t)*2+40)[None]+g_*0,gy=np.cos(t)[None]*2+g_*4,scar=0*g_,dark=np.array([a for a,_ in at_])[:,None]+0*g_,pale=np.array([b for _,b in at_])[:,None]+0*g_)
-    red=M('bore'); red.set(Base_Color=red.mix(red.noise(4),(.30,.012,.006),(.50,.030,.012)),Roughness=.22,Coat_Weight=.8,Coat_Roughness=.06); rr=R0*.71; grid(np.array([np.stack([np.full_like(t,END+.03-u),-rr*np.sin(t)*(1-.05*u),rr*np.cos(t)*(1-.05*u)],-1) for u in (0,.05,.3,.8,1.6,3.)]),red,'bore',True,par=F)
+    red=M('bore'); red.set(Base_Color=red.mix(red.noise(4),(.30,.012,.006),(.50,.030,.012)),Roughness=.22,Coat_Weight=.8,Coat_Roughness=.06); rr=R0*.71; grid(np.array([np.stack([np.full_like(t,END+.03-u),-rr*np.sin(t)*(1-.05*u),rr*np.cos(t)*(1-.05*u)],-1) for u in (0,.05,.3,.8,1.6,3.)[:5 if mode=='lit' else 6]]),red,'bore',True,par=F); wm=red
+    if mode=='lit': wm=M('wells'); wm.set(Base_Color=(.40,.02,.008),Roughness=.25,Coat_Weight=.8,Coat_Roughness=.06,Emission_Color=(1.,.095,.014)); wm.set(Emission_Strength=wm.op('MULTIPLY',wm.at('gl'),.8))      # the light sits deep in the pipe
     for h in hx:
         n=120; a=np.linspace(0,2*pi,n,endpoint=False); y0=-R0*math.sin(lean); rows=[]
-        for q,dz in ((1.012,.010),(.985,-.02),(.965,-.06),(.955,-.26),(.95,-.34),(.02,-.36)): y=y0+HR*q*np.sin(a); z=np.sqrt(np.clip(R0**2-y**2,0,9))-.050+dz if q>.1 else np.full_like(y,R0-.40); z=np.where(dz<-.2,R0+dz-.03,z); rows.append(np.stack([h+HR*q*np.cos(a),y,z],-1))
-        grid(np.array(rows),red,'well',True,par=F)
+        for q,dz in ((1.012,.010),(.985,-.02),(.965,-.06),(.955,-.26),(.95,-.34),(.62,-.35),(.02,-.36)): y=y0+HR*q*np.sin(a); z=np.sqrt(np.clip(R0**2-y**2,0,9))-.050+dz if q>.1 else np.full_like(y,R0-.40); z=np.where(dz<-.2,R0+dz-.03,z); rows.append(np.stack([h+HR*q*np.cos(a),y,z],-1))
+        grid(np.array(rows),wm,'well',True,par=F,gl=np.outer((.02,.05,.10,.42,.60,.95,1.),np.ones(n))*(1+.25*np.sin(a))[None])
 flute()
 def binding(x0,x1,w=.036):      # silk, wound around the pipe
     m=M('silk'); tw=m.op('FRACT',m.op('ADD',m.op('MULTIPLY',m.at('ga'),46.),m.op('MULTIPLY',m.at('gb'),1.))); m.set(Base_Color=m.mix(m.op('ABSOLUTE',m.op('SUBTRACT',tw,.5)),(.40,.010,.008),(.090,.003,.003)),Roughness=.42,Sheen_Weight=.6,Normal=m.bump(m.op('SINE',m.op('MULTIPLY',tw,6.283)),.5,.012)); n=int((x1-x0)/(w*1.92)); r=np.random.default_rng(3)
@@ -108,7 +112,7 @@ def tsuba(k,px,py):
     q=np.clip(1-((R-(g['rim']+g['R'])/2)/((g['R']-g['rim'])/2))**2,0,1); h=np.where(R>g['rim'],np.where(R<g['R'],.095+.055*np.sqrt(q),0),h); q=np.clip(1-((R-(g['hole']+g['inn'])/2)/((g['inn']-g['hole'])/2))**2,0,1); h=np.where(inn,.10+.030*np.sqrt(q),h); body=(R>g['inn'])&(R<g['rim']); dome=.030*np.sin(pi*np.clip((R-g['inn'])/(g['rim']-g['inn']),0,1)); h=h+np.where(body&(full>.5),dome*e,0)
     gd=np.where(full>.5,np.clip(au*1.2,0,1),0); gd=np.maximum(gd,(np.abs(R-(g['inn']-.012))<.0095)*1.); h=h+.012*nd.gaussian_filter(gd,1.); h=h+.004*P.field(h.shape,n/14,n/14,k+5,3)*(full>.5); h=nd.gaussian_filter(h,.8 if fine else .6); sm=nd.gaussian_filter(h,n/60); cav=np.clip((sm-h)*22,0,1); lo_=np.clip(1-h/.030,0,1); y,x=np.mgrid[0:n,0:n]; X=(x-n/2+.5)/kk; Y=-(y-n/2+.5)/kk; z=np.where(h<.012,-.0,h); lit=(lo_>.55)*st(.0,-.006,(np.degrees(np.arctan2(X,Y))+135)/270-VAL[k])*(np.abs(np.degrees(np.arctan2(X,Y)))<=135)*st(.735,.70,R)*(.62+.38*st(.66,.36,R))*(1 if VAL[k]>.004 else 0)
     ax,ay=U(px,py,.10); o=grid(np.stack([X,Y,z+.004],-1),IRON,'tsuba',keep=(R<g['R']+.006)&(R>g['hole']-.05),gd=gd,cav=cav,lo=lo_,lit=lit); o.location=(ax,ay,0); o.rotation_euler=(r.normal(0,.004),r.normal(0,.004),r.normal(0,.012)); return ax,ay
-CAPM=M('cap'); gd,cv_=CAPM.at('gd'),CAPM.at('cav'); CAPM.set(Base_Color=CAPM.mix(gd,CAPM.mix(CAPM.rng(CAPM.noise(5,det=6),.5,.8,0,.35),INK,(.030,.012,.010)),CAPM.mix(cv_,GOLD,DEEP)),Metallic=gd,Roughness=CAPM.mix(gd,(.13,.13,.13),(.24,.24,.24)),Coat_Weight=.6,Coat_Roughness=CAPM.rng(CAPM.noise(3,det=7,ro=.7),.35,.7,.03,.20))
+CAPM=M('cap'); STILL=bpy.data.objects.new('still',None); s.collection.objects.link(STILL); tc_=CAPM.n('TexCoord'); tc_.object=STILL; tv=tc_.outputs['Object']; gd,cv_=CAPM.at('gd'),CAPM.at('cav'); CAPM.set(Base_Color=CAPM.mix(gd,CAPM.mix(CAPM.rng(CAPM.noise(5,det=6,vec=tv),.5,.8,0,.35),INK,(.030,.012,.010)),CAPM.mix(cv_,GOLD,DEEP)),Metallic=gd,Roughness=CAPM.mix(gd,(.13,.13,.13),(.24,.24,.24)),Coat_Weight=.6,Coat_Roughness=CAPM.rng(CAPM.noise(3,det=7,ro=.7,vec=tv),.35,.7,.03,.20))
 CR=.312
 def capmesh():      # a dome of black lacquer; on it, in gold, the crest of the blossom; it comes round five times
     N,Mr=(1200,200) if fine else (500,90); t=np.arange(N)/N*2*pi; r=np.linspace(.003,1,Mr); R,T=np.meshgrid(r,t,indexing='ij'); per=lambda n,o=0:(((T+o)*n/(2*pi)+.5)%1-.5)*2; g=np.zeros_like(R); h=np.zeros_like(R); a=per(5); u=(R-.10)/.50; w=np.clip(np.sin(pi*np.clip(u,0,1)**.62*.86+.10),0,1)*.96; notch=(R>.60-.10*(1-np.abs(a)*4))&(np.abs(a)<.25); e=np.where((u>0)&(u<1)&~notch,1-(a/np.maximum(w,.05))**2,0); pet=(e>0); line=pet&(e<.30); vein=pet&(np.abs(per(25))<.16)&(R>.22)&(R<.44); g=np.where(line|vein,1.,g); h=np.where(pet,.018*np.sqrt(np.clip(e,0,1)),h); h=np.where(line,h+.012,h); dot=np.hypot(R-.47,per(25)*pi/25*.47)<.020; g=np.where(dot&pet,1,g); c=R<.085; g=np.where(c,1,g); h=np.where(c,.034*np.sqrt(np.clip(1-(R/.085)**2,0,1)),h); q=np.clip(1-((R-.90)/.035)**2,0,1); g=np.where(q>0,1,g); h=np.where(q>0,.020*np.sqrt(q),h)
@@ -118,7 +122,9 @@ def bead(w,l,h,m,n=28):      # a drop, laid along y
     a=np.linspace(0,2*pi,n,endpoint=False); b=np.linspace(0,pi/2,9); rows=[np.stack([w*math.cos(q)*np.sin(a),l*math.cos(q)*np.cos(a),np.full(n,h*math.sin(q))],-1) for q in b]; o=grid(np.array(rows),m,'bead',True); me=o.data; bpy.data.objects.remove(o); return me
 P1,P2=bead(.026,.088,.030,PT),bead(.040,.103,.018,GM)
 for k in range(12):
-    px,py=KX[k%6],KY[k//6]; ax,ay=tsuba(k,px,py); o=put(CAP,'cap',loc=(ax,ay,0),rot=(0,0,math.radians(135-270*VAL[k])))
+    px,py=KX[k%6],KY[k//6]; ax,ay=tsuba(k,px,py); 
+    o=put(CAP,'cap',loc=(ax,ay,0),rot=(0,0,math.radians(135-270*VAL[k]) if LOOK else -math.radians(3.*J_))); o.hide_render=mode=='pointer'
+    if not LOOK and mode!='pointer': continue
     for me,z in ((P2,.262),(P1,.272)): q=put(me,'pt',o,(0,.212,z)); q.rotation_euler=(-.16,0,0)
 # ---------------------------------------------------------------- small things: lamps, frame, seal
 LAMP=M('lamp'); LAMP.set(Base_Color=(.42,.012,.006),Roughness=.10,Coat_Weight=1.,Coat_Roughness=.02)
@@ -127,9 +133,8 @@ for x in SW: a,b=U(x,36); q=put(bead(.075,.075,.055,LAMP),'lamp',loc=(a,b,.004))
 BL=M('glass'); BL.set(Base_Color=(.003,.002,.002),Roughness=.07,Coat_Weight=1.)
 a,b=U(1172,55),U(1466,17); link(cube(b[0]-a[0]+.05,b[1]-a[1]+.05,.10,GM.m,.03),'bz',None,((a[0]+b[0])/2,(a[1]+b[1])/2,-.022)); link(cube(b[0]-a[0]-.004,b[1]-a[1]-.004,.10,BL.m,.028),'gl',None,((a[0]+b[0])/2,(a[1]+b[1])/2,-.014))
 def seal():      # a seal of red lacquer: he who presses it sneezes. hakushon!
-    from PIL import Image,ImageDraw,ImageFont
-    n=520 if fine else 280; w=.50; im=Image.new('L',(n*2,n*2),0); d=ImageDraw.Draw(im); f=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc',int(n*.60)); f2=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc',int(n*.445)); e=n*2; d.rounded_rectangle([e*.085,e*.085,e*.915,e*.915],e*.07,outline=255,width=int(e*.026))
-    for t,x,y,g in (('ハ',.70,.33,f),('ク',.70,.67,f),('シ',.32,.255,f2),('ョ',.32,.49,f2),('ン',.32,.735,f2)): d.text((e*x,e*y),t,font=g,fill=255,anchor='mm',stroke_width=int(n*.022),stroke_fill=255)
+    from PIL import Image
+    n=520 if fine else 280; w=.50; im=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'seal.png')).convert('L')
     A=np.asarray(im.resize((n,n),Image.LANCZOS)).astype('f4')/255; A=np.clip(A*(1.0+.10*P.field(A.shape,n/30,n/30,3,3)),0,1); y,x=np.mgrid[0:n,0:n]; X=(x-n/2+.5)/n*w*2; Y=-(y-n/2+.5)/n*w*2; q=np.maximum(np.abs(X),np.abs(Y))/w; c=.10; dx,dy=np.maximum(np.abs(X)-(w-c),0),np.maximum(np.abs(Y)-(w-c),0); out_=np.hypot(dx,dy)/c; edge=np.sqrt(np.clip(1-np.maximum(out_-.45,0)**2/.3025,0,1)); h=.20*np.where(out_<1,.35+.65*edge,0)-.030*A*(out_<.9)
     m=M('seal'); gd=m.at('gd'); cav=m.at('cav'); m.set(Base_Color=m.mix(gd,m.mix(cav,m.ramp(m.noise(4,det=7),[(.3,(.33,.010,.006)),(.7,(.56,.026,.012))]),(.05,.002,.002)),(1.,.80,.48)),Metallic=m.op('MULTIPLY',gd,.35),Roughness=m.mix(gd,(.20,.20,.20),(.30,.30,.30)),Coat_Weight=.8,Coat_Roughness=m.rng(m.noise(5,det=7,ro=.7),.35,.7,.04,.20),Normal=m.bump(m.noise(30,det=4),.10,.01))
     ax,ay=U(*SEAL,.18); cav=np.clip((nd.gaussian_filter(h,n/70)-h)*30,0,1)*(1-A); o=grid(np.stack([X,Y,h],-1),m,'seal',keep=out_<.995,gd=np.where(A>.5,1.,0.),cav=cav); o.location=(ax,ay,.0); o.rotation_euler=(0,0,math.radians(2.2))
@@ -176,7 +181,7 @@ def lying():      # petals the wind took
     want=((60,392,.23),(300,404,.20),(455,96,.19),(888,100,.20),(1010,470,.24),(1038,646,.25),(1130,566,.24),(1448,520,.23),(1012,884,.24),(604,928,.22),(188,922,.21),(1184,914,.25),(1026,120,.19),(690,398,.20),(22,650,.24),(1462,120,.20),(356,654,.17),(858,926,.18))
     for i,(x,y,R) in enumerate(want): q=put(PETS[i%6],'petal',None); a,b=U(x,y); q.location=(a,b,.035); q.scale=(R,)*3; q.rotation_euler=(r.uniform(-.10,.22),r.uniform(-.25,.25),r.uniform(0,6.28))
     for x,h,R,rot in ((150,1.75,.20,(.5,.2,1.)),(790,2.02,.22,(.3,-.3,4.))): a,b=U(x,FY-24,h+.02); q=put(PETS[2],'petal',None,(a,b,h),rot,R)      # and two on the bamboo
-lying()
+if LOOK: lying()
 # ---------------------------------------------------------------- light: the moon (white-gold, from its place on the panel and from the sky), a red lantern far to the left, a dim sky in the lacquer
 def glow(name,loc,aim,sx,sy,col,e,camera=False):
     m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); em=nt.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value=(*col,1); em.inputs[1].default_value=e; o=nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(em.outputs[0],o.inputs[0]); me=bpy.data.meshes.new(name); me.from_pydata([(-sx/2,-sy/2,0),(sx/2,-sy/2,0),(sx/2,sy/2,0),(-sx/2,sy/2,0)],[],[(3,2,1,0)]); me.materials.append(m); q=put(me,name,None,loc); q.rotation_euler=(Vector(aim)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); q.visible_camera=camera; return q
@@ -193,4 +198,15 @@ world((.020,.030,.055),.5)
 cam=bpy.data.cameras.new('c'); cam.sensor_width=36; cam.lens=36*DIST/15.; co=bpy.data.objects.new('c',cam); s.collection.objects.link(co); s.camera=co; co.location=(0,-math.sin(TILT)*DIST,math.cos(TILT)*DIST); co.rotation_euler=(TILT,0,0); cam.dof.use_dof=True; cam.dof.focus_distance=DIST-.7; cam.dof.aperture_fstop=2.4
 r=s.render; r.resolution_x=1500; r.resolution_y=960; r.resolution_percentage=pct; s.cycles.max_bounces=7; s.cycles.glossy_bounces=4; s.cycles.diffuse_bounces=3; s.cycles.transmission_bounces=4; s.cycles.blur_glossy=.4; s.cycles.sample_clamp_indirect=6; s.cycles.use_adaptive_sampling=True; s.cycles.adaptive_threshold=.012; s.cycles.denoising_prefilter='ACCURATE'; s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'; suf=''
 if len(sys.argv)>8: x,y,w,h=map(float,sys.argv[5:9]); r.use_border=True; r.use_crop_to_border=True; r.border_min_x=x/1500; r.border_max_x=(x+w)/1500; r.border_min_y=1-(y+h)/960; r.border_max_y=1-y/960; suf=sys.argv[9] if len(sys.argv)>9 else ''
-r.image_settings.color_mode='RGBA'; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'; go(out+'/%s%s.exr'%(what,suf),spp)
+r.image_settings.color_mode='RGBA'; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'
+only=lambda names: [setattr(o,'hide_render',True) for o in s.objects if o.type=='MESH' and o.name.split('.')[0] not in names+('lantern','lantern2','sky')]
+if mode=='pointer':
+    r.film_transparent=True; only(('pt',)); K0=[o for o in s.objects if o.name.split('.')[0]=='cap'][2]; [setattr(o,'hide_render',True) for o in s.objects if o.name.split('.')[0]=='pt' and o.parent is not K0]
+    for q in range(37): K0.rotation_euler[2]=math.radians(135-7.5*q); go(out+'/pointer%d%s.exr'%(q,suf),spp)
+    sys.exit()
+if mode=='petals':
+    r.film_transparent=True; only(()); cam.dof.use_dof=False
+    for a in range(6):
+        for b in range(16):
+            x,y=U(45+90*b,45+90*a,.6); q=put(PETS[a],'petal',None,(x,y,.6),scale=.25); PG.objects.link(q); q.rotation_euler=(Matrix.Rotation(b*2*pi/16,4,'X')@Matrix.Rotation(.12*math.sin(a*2.1),4,'Y')@Matrix.Translation((0,-.52,0))).to_euler(); q.location=Vector((x,y,.6))+Matrix.Rotation(b*2*pi/16,3,'X')@Vector((0,-.13,0))
+go(out+'/%s%s.exr'%(what,suf),spp)
