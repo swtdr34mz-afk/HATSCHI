@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: when a DAW resets all controllers (CC 121) the sustain pedal is up again, no note stays held. <!-- no-announce -->
 
 ## 1.0
 - A shakuhachi in three lengths on one keyboard, and a bound line goes from one flute to the next in the same breath
