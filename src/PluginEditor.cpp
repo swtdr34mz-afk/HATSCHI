@@ -247,7 +247,14 @@ void Blossom::paint(juce::Graphics &g)
         g.setOpacity(a); const float s = w / (float)im.getWidth(); g.drawImageTransformed(im, juce::AffineTransform::translation(-.5f * (float)im.getWidth(), -.5f * (float)im.getHeight()).scaled(s).rotated(p.turn).translated(p.x, p.y)); }
 }
 
-Panel::Panel(HatschiProcessor &p) : proc(p), window(*this), seal(*this)
+Breath::Breath(Panel &p) : swtd::BreathKey(p.proc.blower, "WHAT BLOWS THE SHAKUHACHI"), panel(p) {}
+void Breath::draw(juce::Graphics &g, const juce::String &says, float level, bool over)
+{
+    const auto f = panel.font(18.5f, .04f); const float a = juce::GlyphArrangement::getStringWidth(f, "BREATH"), b = juce::GlyphArrangement::getStringWidth(f, says), gap = 12, x = ((float)getWidth() - a - gap - b) * .5f, y = 16;
+    g.setColour(GOLD.withAlpha(over ? 1.f : .94f)); panel.write(g, "BREATH", { x + a * .5f, y }, 18.5f, .04f); panel.hotText(g, says, { x + a + gap - 2, y - 17.8f, b + 4, 32 }, 18.5f, .04f, 1);
+    if (level >= 0) thread(g, { (float)getWidth() * .5f - 90, y + 18, 180, 2 }, level, GOLD.withAlpha(.20f), EMBER, INK);
+}
+Panel::Panel(HatschiProcessor &p) : proc(p), window(*this), seal(*this), blows(*this)
 {
     setSize(W, H); setOpaque(true);
     { const auto m = pics::data("KaiseiHatschi_ttf"); face = juce::Typeface::createSystemTypefaceFor(m.getData(), m.getSize()); }
@@ -255,6 +262,7 @@ Panel::Panel(HatschiProcessor &p) : proc(p), window(*this), seal(*this)
     auto bead = [&](int pr, juce::Rectangle<int> r) { addAndMakeVisible(beads.add(new Bead(*this, pr, r))); }; bead(SCALE, { 699, 20, 95, 30 }); bead(BLACK, { 799, 20, 145, 30 }); bead(SPLIT, { 951, 20, 86, 30 }); bead(MPE, { 1045, 20, 74, 30 });
     for (int i = 0; i < 12; i++) { auto *c = controls.add(new Control(*this, i, rowK[i])); c->setBounds((int)KNOB_X[i % 6] - Control::SIDE / 2, (int)KNOB_Y[i / 6] - Control::SIDE / 2, Control::SIDE, Control::SIDE); addAndMakeVisible(c); }
     help.withZoom().withManual(kManual, "HATSCHI"); help.setBounds(330, 22, 28, 28); addAndMakeVisible(help); kofi.setBounds(366, 22, 28, 28); addAndMakeVisible(kofi);
+    blows.setBounds((int)(KNOB_X[2] + KNOB_X[3]) / 2 - 160, 870, 320, 44); addAndMakeVisible(blows);
     seal.setBounds((int)SEAL_X - 72, (int)SEAL_Y - 72, 144, 144); addAndMakeVisible(seal); blossom.setBounds(0, 0, W, H); addAndMakeVisible(blossom);
     entry.setBounds(NAME.reduced(2, 4)); entry.setFont(font(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", EMBER.withAlpha(0.4f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff120807)); entry.setColour(juce::TextEditor::outlineColourId, EMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, EMBER); entry.setColour(juce::TextEditor::textColourId, INK); entry.setColour(juce::TextEditor::highlightColourId, EMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white);
@@ -373,7 +381,7 @@ void Panel::tick(float dt)
     float breath = 0;
     if (const int b = proc.beat(); b != beatSeen) { beatSeen = b; quiet = 0; } else quiet += dt;      /* the host stopped asking for sound in the middle of a tone: nobody plays */
     if (quiet < .6f) for (int i = 0; i < 3; i++) breath = juce::jmax(breath, proc.breathOf(i));
-    window.step(dt); seal.step(dt); if (isShowing() || unseen) blossom.step(dt, breath, quiet < .6f ? proc.burst() : 0.0f);
+    window.step(dt); blows.tick(); seal.step(dt); if (isShowing() || unseen) blossom.step(dt, breath, quiet < .6f ? proc.burst() : 0.0f);
     for (auto *c : controls) { auto *p = proc.param(c->param); if (std::abs(p->getValue() - c->drawn) > 1e-5f) { c->repaint(); if (c->param == shown) repaint(DISPLAY); } else if (proc.midiLearn.isLearning(p->getParameterIndex())) c->repaint(); }
     if (note.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() > noteEnd) { note = {}; repaint(DISPLAY); }
     if (seen != soundName()) { seen = soundName(); repaint(DISPLAY); }
@@ -394,6 +402,7 @@ HatschiEditor::HatschiEditor(HatschiProcessor &p) : AudioProcessorEditor(p), pan
         else if (auto *b = dynamic_cast<ht_ui::Bead *>(&c)) f.label = DEF[b->param].name;
         else if (&c == &panel.window) f.label = Night::onDisc(at) != Night::NOWHERE ? "THE MOON" : "THE FLUTE";
         else if (&c == &panel.seal) { f.param = proc.param(NOW); f.label = "HAKUSHON"; }
+        else if (&c == &panel.blows) f.label = "BREATH";
         else if (&c == &panel) f.label = panel.at(at);
         return f; });
     values = std::make_unique<swtd::ValueEntry>(this, *tips);
