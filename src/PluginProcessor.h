@@ -6,6 +6,7 @@
 #include "hatschi.h"
 #include "scales.h"
 #include "SwtdMidiLearn.h"
+#include "SwtdBreath.h"
 #include "SwtdTuning.h"
 
 namespace htp {
@@ -81,6 +82,7 @@ public:
     void setUserName(const juce::String &n) { const juce::ScopedLock l(nameLock); user = n; }
     double uiScale = 0.0;
     std::atomic<int> program { 0 };
+    swtd::Breath blower;      /* what blows: velocity and everything on top, or one chosen controller */
     juce::AudioProcessorValueTreeState apvts;
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
@@ -95,7 +97,7 @@ private:
     ht::alive::Players solo; swtd::Tuning tuning; int tapKey = -1, tapLeft = 0; std::atomic<bool> asked { false }; std::atomic<float> nowWas { 0 }; void parameterChanged(const juce::String &, float v) override { if (v > .5f && nowWas.exchange(v) <= .5f) asked = true; else nowWas = v; } scales::Tone tone[128] {}; std::atomic<uint32_t> tones { 0 };
     struct Down { int note = 0; float vel = 0; int ch = 1; };
     Down held[32]; int nheld = 0; bool pedal = false, waits[128] {}, isDown[128] {}; int soloNote = -1, instNow = 0;
-    float cc2 = 1, cc11 = 1, wheel = 0, press1 = 0, vol = 1, exprNow = 1, ease = 1; int untilControls = 0;
+    float cc2 = 1, cc11 = 1, wheel = 0, press1 = 0, vol = 1, exprNow = 1, ease = 1; int untilControls = 0; bool byHand = false;
     juce::RangedAudioParameter *params[htp::NPARAM] {}; std::atomic<float> *raw[htp::NPARAM] {};
     std::atomic<float> breathShown[3] {}, vibShown { 0 }; std::atomic<int> instShown { 0 }, sneezes { 0 }, blocks { 0 }, fingers { -1 }; std::atomic<float> burstShown { 0 };
     juce::CriticalSection nameLock; juce::String user; std::vector<float> L, R;

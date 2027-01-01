@@ -2,6 +2,7 @@
 #include "../src/PluginEditor.h"
 #include "../src/UserPresets.h"
 #include "../src/TipsText.h"
+#include "tools/breath_test.h"      /* (common/tools) */
 #include <iostream>
 int main(int argc, char **argv)
 {
@@ -77,6 +78,10 @@ int main(int argc, char **argv)
     }
     /* the panel, at rest and while it is played */
     welcome::firstRun("HATSCHI", false); welcome::seen("HATSCHI");
+    if (argc < 3) { swtd::breathTest(p, ok, 62, [&] { plain(); set(htp::VIB, 0); set(htp::LIFE, 0); set(htp::ROOM, 0); set(htp::SNEEZE, 0); });
+        /* the red seal needs no controller: his own tone sounds although the breath stands at zero */
+        plain(); p.blower.set(2); run(.5, one({ juce::MidiMessage::controllerEvent(1, 2, 0) })); p.param(htp::NOW)->setValueNotifyingHost(1); const float pk = run(.6, {}); set(htp::NOW, 0); ok(pk > .02f, "HAKUSHON sounds with the breath at zero, " + juce::String(pk, 3)); run(1.5, {}); { const float next = run(.3, one({ on(62, .9f) })); ok(next < .01f, "and the next key is silent again, " + juce::String(next, 4)); }; run(1, one({ off(62) })); p.blower.set(swtd::Breath::AUTO); run(.3, one({ juce::MidiMessage::controllerEvent(1, 2, 127) })); }
+    p.setCurrentProgram(0);
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "shots"); dir.createDirectory();
     std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor()); auto *e = dynamic_cast<HatschiEditor *>(ed.get()); auto &pn = e->panel; pn.unseen = true;
     auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
@@ -100,6 +105,7 @@ int main(int argc, char **argv)
       for (int i = 0; i <= 540; i++) { p.param(was)->setValueNotifyingHost((float)i / 540); auto im = c.createComponentSnapshot(c.getLocalBounds()).convertedToFormat(juce::Image::RGB); if (last.isValid()) { double sum = 0; int n = 0; for (int y = 50; y < 114; y++) for (int x = 50; x < 114; x++) if (std::hypot(x - 81.5, y - 78) < 18) { const auto a = im.getPixelAt(x, y), b = last.getPixelAt(x, y); sum += std::abs(a.getRed() - b.getRed()) + std::abs(a.getGreen() - b.getGreen()); n++; } change.push_back((float)(sum / n)); } last = im; }
       p.param(was)->setValueNotifyingHost(back); auto sorted = change; std::sort(sorted.begin(), sorted.end()); const float mid = sorted[sorted.size() / 2], most = sorted.back(), least = sorted.front(); ok(mid > .4f && most < 3.2f * mid && least > .15f * mid, "a knob turns as one piece and never jumps (change per half degree: " + juce::String(least, 1) + " " + juce::String(mid, 1) + " " + juce::String(most, 1) + ")"); }
     { for (int z = 0; z < 4; z++) { e->zoom.zoomTo(z); e->sharp(); shot("zoom" + juce::String(z), 1500, 3); ok(e->zoom.zoomedSection() == z && pn.px > 1.5, "section " + juce::String(z) + " comes near, sharp: " + juce::String(pn.px, 2)); } e->zoom.zoomTo(-1); e->sharp(); ok(std::abs(pn.px - 1) < .01, "and back"); }
+    e->setSize(1500, 960); e->sharp(); swtd::breathWindow(*e, pn, pn.blows, p, ok, [&] { pn.tick(.033f); }, dir);
     welcome::stateFile("HATSCHI").replaceWithText("new"); { std::unique_ptr<juce::AudioProcessorEditor> x(p.createEditor()); auto *w = dynamic_cast<HatschiEditor *>(x.get()); w->setSize(1500, 960); w->sharp(); w->panel.tick(.03f); ok(w->welcomeCard() != nullptr, "the welcome card shows once"); const auto im = w->createComponentSnapshot(w->getLocalBounds()); juce::File f(dir.getChildFile("welcome.png")); f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream(im, o); } welcome::seen("HATSCHI");
     ed.reset(); { double worst = 0; for (int i = 0; i < 6; i++) { std::unique_ptr<juce::AudioProcessorEditor> x(p.createEditor()); const double a = now(); x.reset(); worst = juce::jmax(worst, now() - a); } ok(worst < 400, "closing the window takes at most " + juce::String(worst, 0) + " ms"); }
     std::cout << (bad ? "FAILED " : "all fine ") << bad << "\n"; return bad ? 1 : 0;

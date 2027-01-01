@@ -96,6 +96,14 @@ public:
 private:
     juce::Image pic[petals::KINDS][petals::PLACES], shade;
 };
+class Breath : public swtd::BreathKey      /* what blows the flute: its name, and a thread of light as long as the breath that comes in */
+{
+public:
+    explicit Breath(Panel &);
+private:
+    void draw(juce::Graphics &, const juce::String &says, float level, bool over) override;
+    Panel &panel;
+};
 class Help : public swtd::HelpButton { public: using swtd::HelpButton::HelpButton; void paint(juce::Graphics &) override; };
 class Cup : public swtd::KofiButton { public: void paint(juce::Graphics &) override; };
 class Panel : public juce::Component, private juce::Timer
@@ -122,6 +130,7 @@ public:
     Night window; Seal seal; Blossom blossom;
     float quiet = 0;                                                    /* seconds since the host last asked for sound */
     bool unseen = false;                                                /* (tests: the petals fly without a window) */
+    Breath blows;
     Cup kofi; Help help { "hatschi" };
     juce::Image back; pics::Rgb dark, lit, turns, pointer /* (this one with alpha: 4 bytes) */; double px = 0; int knobSize = 0; juce::Typeface::Ptr face;
 private:
