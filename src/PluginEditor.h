@@ -3,6 +3,7 @@
 /* A flute under the full moon: gold on black lacquer, the shakuhachi with its finger holes, the moon as the disc of the scales, twelve knobs in twelve sword guards, a red seal that sneezes.
  * Everything is one rendered picture (tools/design/scene.py); light from inside shows what sounds and what is set, and the player's breath moves the petals (Petals.h). */
 #pragma once
+#include "../common/SwtdPicture.h"
 #include "PluginProcessor.h"
 #include "Pictures.h"
 #include "Petals.h"
@@ -156,5 +157,6 @@ private:
     std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values; std::unique_ptr<welcome::Card> card; double nearBefore = 0;
     double wanted() const;
     HatschiProcessor &proc; bool ready = false;
+    swtd::SoftWindow softWindow { *this };      /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HatschiEditor)
 };
